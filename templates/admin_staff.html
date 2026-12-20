@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Staff Accounts — Admin{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Admin: Staff Account Management</h1>
+    <p class="page-subtitle">Create staff logins with username and password, or enable/disable access.</p>
+  </div>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">+ Create New Staff Account</h2>
+    </div>
+    <form method="post" action="{% url 'admin_staff_create' %}" style="display:flex;flex-direction:column;gap:12px;">
+      {% csrf_token %}
+      <div class="form-grid">
+        <div class="field">
+          <label for="full_name">Full Name *</label>
+          <input id="full_name" name="full_name" type="text" required placeholder="e.g. Rahul Verma" />
+        </div>
+        <div class="field">
+          <label for="username">Username *</label>
+          <input id="username" name="username" type="text" required placeholder="e.g. rahul" />
+        </div>
+        <div class="field">
+          <label for="password">Initial Password *</label>
+          <input id="password" name="password" type="password" minlength="4" required placeholder="Min 4 characters" />
+        </div>
+        <div class="field">
+          <label for="role">Role</label>
+          <select id="role" name="role">
+            <option value="staff" selected>Staff (Creates Quotes)</option>
+            <option value="admin">Admin (Full Control)</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <button type="submit" class="btn btn-primary">Create Staff Account</button>
+      </div>
+    </form>
+  </div>
+
+ 
+</div>
+
+<div class="card" style="margin-top:18px;">
+  <div class="card-header">
+    <h2 class="card-title">User Accounts</h2>
+    <span class="badge badge-muted">{{ users|length }} accounts</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Full Name</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Quotes</th>
+          <th class="num">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td><strong>{{ u.username }}</strong></td>
+          <td>{{ u.full_name }}</td>
+          <td>
+            <span class="badge {% if u.role == 'admin' %}badge-primary{% else %}badge-sent{% endif %}">{{ u.role|title }}</span>
+          </td>
+          <td>
+            {% if u.is_active %}
+              <span class="badge badge-approved">Active</span>
+            {% else %}
+              <span class="badge badge-rejected">Disabled</span>
+            {% endif %}
+          </td>
+          <td>{{ u.quote_count }}</td>
+          <td class="num" style="white-space:nowrap;">
+            {% if u.id != current_user.id %}
+              <form method="post" action="{% url 'admin_staff_toggle' u.id %}" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-secondary">{% if u.is_active %}Disable{% else %}Enable{% endif %}</button>
+              </form>
+              <form method="post" action="{% url 'admin_staff_delete' u.id %}" style="display:inline;" onsubmit="return confirm('Delete account @{{ u.username }}?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-ghost" style="color:var(--danger);">Delete</button>
+              </form>
+            {% else %}
+              <span style="font-size:12px;color:var(--text-subtle);">Current Session</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

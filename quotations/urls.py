@@ -1,0 +1,31 @@
+from django.urls import path
+from quotations import views
+
+urlpatterns = [
+    path("", views.index, name="index"),
+    path("login", views.login_view, name="login"),
+    path("login/", views.login_view),
+    path("logout", views.logout_view, name="logout"),
+    path("dashboard", views.dashboard, name="dashboard"),
+    path("quotes/new", views.quote_new, name="quote_new"),
+    path("quotes/<int:quote_id>/edit", views.quote_edit, name="quote_edit"),
+    path("quotes", views.quotes_list, name="quotes_list"),
+    path("quotes/<int:quote_id>", views.quote_detail, name="quote_detail"),
+    path("quotes/<int:quote_id>/print", views.quote_print, name="quote_print"),
+    path("quotes/<int:quote_id>/pdf", views.quote_pdf, name="quote_pdf"),
+    path("quotes/<int:quote_id>/status", views.quote_update_status, name="quote_update_status"),
+    path("quotes/<int:quote_id>/delete", views.quote_delete, name="quote_delete"),
+    path("api/quotes", views.api_save_quote, name="api_create_quote"),
+    path("api/quotes/<int:quote_id>", views.api_save_quote, name="api_update_quote"),
+    path("admin/catalog", views.admin_catalog, name="admin_catalog"),
+    path("admin/categories/add", views.admin_category_add, name="admin_category_add"),
+    path("admin/categories/<int:cat_id>/set-default", views.admin_category_set_default, name="admin_category_set_default"),
+    path("admin/categories/<int:cat_id>/toggle", views.admin_category_toggle, name="admin_category_toggle"),
+    path("admin/products/add", views.admin_product_add, name="admin_product_add"),
+    path("admin/products/<int:prod_id>/update", views.admin_product_update, name="admin_product_update"),
+    path("admin/products/<int:prod_id>/delete", views.admin_product_delete, name="admin_product_delete"),
+    path("admin/staff", views.admin_staff, name="admin_staff"),
+    path("admin/staff/create", views.admin_staff_create, name="admin_staff_create"),
+    path("admin/staff/<int:user_id>/toggle", views.admin_staff_toggle, name="admin_staff_toggle"),
+    path("admin/staff/<int:user_id>/delete", views.admin_staff_delete, name="admin_staff_delete"),
+]

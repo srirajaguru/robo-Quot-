@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Quotations — {{ app_settings.company_name|default:"ROBO DIGITAL COMPUTERS" }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{% if current_user.role == 'admin' %}All Customer Quotations{% else %}My Customer Quotations{% endif %}</h1>
+    <p class="page-subtitle">Search, update status, edit, print, or download PDF quotations.</p>
+  </div>
+  <a href="{% url 'quote_new' %}" class="btn btn-primary">+ Create New Quote</a>
+</div>
+
+<div class="card" style="margin-bottom:18px;">
+  <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+    <div class="field" style="flex:1;min-width:220px;">
+      <label for="q">Search Quote # / Customer / Phone</label>
+      <input id="q" name="q" type="text" value="{{ q }}" placeholder="QT-2026... or Customer name" />
+    </div>
+    <div class="field" style="width:160px;">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">All Statuses</option>
+        <option value="draft" {% if status_filter == 'draft' %}selected{% endif %}>Draft</option>
+        <option value="sent" {% if status_filter == 'sent' %}selected{% endif %}>Sent</option>
+        <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
+        <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+      </select>
+    </div>
+    {% if current_user.role == 'admin' %}
+    <div class="field" style="width:200px;">
+      <label for="staff_id">Staff Member</label>
+      <select id="staff_id" name="staff_id">
+        <option value="">All Staff</option>
+        {% for u in staff_users %}
+          <option value="{{ u.id }}" {% if staff_filter == u.id|stringformat:"s" %}selected{% endif %}>{{ u.first_name|default:u.username }} (@{{ u.username }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{% url 'quotes_list' %}" class="btn btn-secondary">Reset</a>
+  </form>
+</div>
+
+<div class="card">
+  {% if quotes %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Quote #</th>
+            <th>Customer</th>
+            <th>Items</th>
+            {% if current_user.role == 'admin' %}<th>Staff</th>{% endif %}
+            <th>Status</th>
+            <th class="num">Total</th>
+            <th>Created</th>
+            <th class="num">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for quote in quotes %}
+          <tr>
+            <td><strong><a href="{% url 'quote_print' quote.id %}">{{ quote.quote_number }}</a></strong></td>
+            <td>
+              <div><strong>{{ quote.customer_name }}</strong></div>
+              {% if quote.customer_company %}<div style="font-size:12px;color:var(--text-subtle);">{{ quote.customer_company }}</div>{% endif %}
+              {% if quote.customer_phone %}<div style="font-size:12px;color:var(--text-subtle);">{{ quote.customer_phone }}</div>{% endif %}
+            </td>
+            <td>{{ quote.item_count }}</td>
+            {% if current_user.role == 'admin' %}
+              <td>{{ quote.staff.first_name|default:quote.staff.username }} <span style="color:var(--text-subtle);">(@{{ quote.staff.username }})</span></td>
+            {% endif %}
+            <td><span class="badge badge-{{ quote.status }}">{{ quote.status|title }}</span></td>
+            <td class="num"><strong>{{ currency }}{{ quote.total_amount|floatformat:2 }}</strong></td>
+            <td style="color:var(--text-muted);">{{ quote.created_at|date:"Y-m-d" }}</td>
+            <td class="num" style="white-space:nowrap;">
+              <a href="{% url 'quote_print' quote.id %}" class="btn btn-sm btn-secondary">View / Print</a>
+              <a href="{% url 'quote_pdf' quote.id %}" class="btn btn-sm btn-primary">PDF</a>
+              <a href="{% url 'quote_edit' quote.id %}" class="btn btn-sm btn-ghost">Edit</a>
+              {% if current_user.role == 'admin' or quote.status == 'draft' %}
+                <form method="post" action="{% url 'quote_delete' quote.id %}" style="display:inline;" onsubmit="return confirm('Delete quote {{ quote.quote_number }}?');">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-ghost" style="color:var(--danger);">Delete</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="color:var(--text-muted);margin:0;">No quotes matched your filters.</p>
+  {% endif %}
+</div>
+{% endblock %}

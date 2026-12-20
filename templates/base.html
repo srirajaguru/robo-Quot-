@@ -1,0 +1,55 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="csrf-token" content="{{ csrf_token }}" />
+  <title>{% block title %}{{ app_settings.company_name|default:"ROBO DIGITAL COMPUTERS" }}{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'style.css' %}?v=20261209" />
+</head>
+<body>
+  {% if current_user %}
+  <header class="navbar no-print">
+    <div class="navbar-inner">
+      <a href="{% url 'dashboard' %}" class="brand">
+        <span class="brand-mark">R</span>
+        <span>{{ app_settings.company_name|default:"ROBO DIGITAL COMPUTERS" }}</span>
+      </a>
+
+      <nav class="nav-links">
+        <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="{% url 'quote_new' %}" class="nav-link {% if request.resolver_match.url_name == 'quote_new' %}active{% endif %}">+ New Quote</a>
+        <a href="{% url 'quotes_list' %}" class="nav-link {% if request.resolver_match.url_name == 'quotes_list' or request.resolver_match.url_name == 'quote_print' or request.resolver_match.url_name == 'quote_edit' %}active{% endif %}">Quotes</a>
+        {% if current_user.role == 'admin' %}
+        <a href="{% url 'admin_catalog' %}" class="nav-link {% if request.resolver_match.url_name == 'admin_catalog' %}active{% endif %}">Catalog &amp; Prices</a>
+        <a href="{% url 'admin_staff' %}" class="nav-link {% if request.resolver_match.url_name == 'admin_staff' %}active{% endif %}">Staff Accounts</a>
+        {% endif %}
+      </nav>
+
+      <div class="nav-user">
+        <div class="user-pill">
+          <span>{{ current_user.full_name }}</span>
+          <span class="role-tag {{ current_user.role }}">{{ current_user.role }}</span>
+        </div>
+        <form method="post" action="{% url 'logout' %}" style="margin:0;">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-nav">Logout</button>
+        </form>
+      </div>
+    </div>
+  </header>
+  {% endif %}
+
+  <main class="{% if current_user %}container{% endif %}">
+    {% if messages %}
+      <div class="flash-list no-print" {% if not current_user %}style="max-width:440px;margin:0 auto 14px;"{% endif %}>
+        {% for message in messages %}
+          <div class="flash flash-{{ message.tags|default:'info' }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

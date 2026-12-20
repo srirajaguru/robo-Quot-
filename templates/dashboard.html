@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — {{ app_settings.company_name|default:"ROBO DIGITAL COMPUTERS" }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Office Quotation Dashboard</h1>
+    <p class="page-subtitle">
+      Signed in as <strong>{{ current_user.full_name }}</strong> ({{ current_user.role|title }})
+      {% if default_category %}
+        · Default Quote Category: <span class="badge badge-primary">{{ default_category.name }}</span>
+      {% endif %}
+    </p>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <a href="{% url 'quote_new' %}" class="btn btn-primary">+ Create Customer Quote</a>
+    {% if current_user.role == 'admin' %}
+      <a href="{% url 'admin_catalog' %}" class="btn btn-secondary">Update Prices &amp; Materials</a>
+      <a href="{% url 'admin_staff' %}" class="btn btn-secondary">Manage Staff</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">{% if current_user.role == 'admin' %}Total Office Quotes{% else %}My Quotes{% endif %}</div>
+    <div class="stat-value">{{ stats.total_quotes }}</div>
+    <div class="stat-hint">{{ stats.open_count }} draft / sent</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Total Quoted Value</div>
+    <div class="stat-value">{{ currency }}{{ stats.total_value|floatformat:2 }}</div>
+    <div class="stat-hint">{{ stats.approved_count }} approved</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Active Catalog Items</div>
+    <div class="stat-value">{{ active_products }}</div>
+    <div class="stat-hint">Camera, Desktop &amp; Printer</div>
+  </div>
+  {% if current_user.role == 'admin' %}
+  <div class="stat-card">
+    <div class="stat-label">Active Staff</div>
+    <div class="stat-value">{{ staff_count }}</div>
+    <div class="stat-hint">Created &amp; managed by Admin</div>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Recent Quotations</h2>
+    <a href="{% url 'quotes_list' %}" class="btn btn-sm btn-secondary">View All Quotes</a>
+  </div>
+  {% if recent_quotes %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Quote #</th>
+            <th>Customer</th>
+            {% if current_user.role == 'admin' %}<th>Prepared By</th>{% endif %}
+            <th>Status</th>
+            <th class="num">Total</th>
+            <th>Date</th>
+            <th class="num">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for q in recent_quotes %}
+          <tr>
+            <td><strong><a href="{% url 'quote_print' q.id %}">{{ q.quote_number }}</a></strong></td>
+            <td>
+              <div><strong>{{ q.customer_name }}</strong></div>
+              {% if q.customer_company %}<div style="font-size:12px;color:var(--text-subtle);">{{ q.customer_company }}</div>{% endif %}
+            </td>
+            {% if current_user.role == 'admin' %}
+              <td>{{ q.staff.first_name|default:q.staff.username }} <span style="color:var(--text-subtle);">(@{{ q.staff.username }})</span></td>
+            {% endif %}
+            <td><span class="badge badge-{{ q.status }}">{{ q.status|title }}</span></td>
+            <td class="num"><strong>{{ currency }}{{ q.total_amount|floatformat:2 }}</strong></td>
+            <td style="color:var(--text-muted);">{{ q.created_at|date:"Y-m-d" }}</td>
+            <td class="num">
+              <a href="{% url 'quote_print' q.id %}" class="btn btn-sm btn-secondary">View / Print</a>
+              <a href="{% url 'quote_edit' q.id %}" class="btn btn-sm btn-ghost">Edit</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="color:var(--text-muted);margin:0;">No quotes created yet. Click <strong>+ Create Customer Quote</strong> to start quoting.</p>
+  {% endif %}
+</div>
+{% endblock %}

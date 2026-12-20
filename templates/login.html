@@ -1,0 +1,49 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign In — Office Quotation Portal</title>
+  <link rel="stylesheet" href="{% static 'style.css' %}?v=20261209" />
+</head>
+<body>
+  <div class="login-shell">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="login-company">Office Quotation Portal</div>
+        <div class="login-meta">Staff &amp; Admin Sign In</div>
+      </div>
+
+      {% if messages %}
+        <div class="flash-list">
+          {% for message in messages %}
+            <div class="flash flash-{{ message.tags|default:'info' }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <form method="post" action="{% url 'login' %}" style="display:flex;flex-direction:column;gap:14px;">
+        {% csrf_token %}
+        {% if request.GET.next %}
+          <input type="hidden" name="next" value="{{ request.GET.next }}" />
+        {% endif %}
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" autocomplete="username" required autofocus placeholder="Enter your username" />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;padding:10px;">Sign In</button>
+      </form>
+
+      <div class="demo-box">
+        <div><strong>Staff accounts are created by the Admin.</strong></div>
+        <div style="margin-top:6px;">Initial Admin: <code>admin</code> / <code>admin123</code></div>
+        <div>Initial Staff: <code>staff1</code> / <code>staff123</code></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

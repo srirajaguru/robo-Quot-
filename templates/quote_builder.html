@@ -1,0 +1,403 @@
+{% extends "base.html" %}
+{% block title %}{% if existing_quote %}Edit {{ existing_quote.quote_number }}{% else %}New Customer Quote{% endif %} — {{ app_settings.company_name|default:"ROBO DIGITAL COMPUTERS" }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{% if existing_quote %}Edit Quote {{ existing_quote.quote_number }}{% else %}Create Customer Quote{% endif %}</h1>
+    <p class="page-subtitle">
+      Select products from Camera, Desktop &amp; Printer. Prices &amp; materials reflect the latest Admin catalog.
+    </p>
+  </div>
+  <a href="{% url 'quotes_list' %}" class="btn btn-secondary">Back to Quotes</a>
+</div>
+
+<div id="builder-error" class="flash flash-error" style="display:none;margin-bottom:16px;"></div>
+
+<!-- Step 1: Full-width Category & Equipment Picker -->
+<div class="card" style="margin-bottom:18px;">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">1. Select Category &amp; Equipment</h2>
+      <div style="font-size:12px;color:var(--text-subtle);margin-top:2px;">
+        Default category pre-selected by Admin · Prices &amp; materials are managed by Admin
+      </div>
+    </div>
+  </div>
+
+  <div id="category-tabs" class="cat-tabs"></div>
+  <div id="category-desc" style="font-size:12.5px;color:var(--text-muted);margin-bottom:12px;"></div>
+  <div id="product-grid" class="product-list"></div>
+</div>
+
+<!-- Step 2 & 3: Selected Items (Wide) + Customer & Totals -->
+<div class="two-col">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">2. Selected Quote Line Items</h2>
+      <span id="item-count-badge" class="badge badge-primary">0 items</span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table-compact">
+        <thead>
+          <tr>
+            <th>Item &amp; Material</th>
+            <th style="width:105px;">Price ({{ currency }})</th>
+            <th style="width:80px;">Disc (%)</th>
+            <th style="width:68px;">Qty</th>
+            <th class="num" style="width:105px;">Total</th>
+            <th style="width:40px;"></th>
+          </tr>
+        </thead>
+        <tbody id="quote-items-body">
+          <tr id="empty-items-row">
+            <td colspan="6" style="text-align:center;color:var(--text-subtle);padding:24px;">
+              Click <strong>+ Add</strong> on any Camera, Desktop, or Printer item above.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">3. Customer Details &amp; Summary</h2>
+    </div>
+
+    <form id="quote-form" style="display:flex;flex-direction:column;gap:12px;">
+      <div class="form-grid">
+        <div class="field">
+          <label for="customer_name">Customer Name *</label>
+          <input id="customer_name" type="text" required placeholder="e.g. Priya Sharma" value="{{ existing_quote.customer_name|default:'' }}" />
+        </div>
+        <div class="field">
+          <label for="customer_company">Company / Organization</label>
+          <input id="customer_company" type="text" placeholder="e.g. BrightWave Logistics" value="{{ existing_quote.customer_company|default:'' }}" />
+        </div>
+        <div class="field">
+          <label for="customer_phone">Phone</label>
+          <input id="customer_phone" type="text" placeholder="+91 98765 43210" value="{{ existing_quote.customer_phone|default:'' }}" />
+        </div>
+        <div class="field">
+          <label for="customer_email">Email</label>
+          <input id="customer_email" type="email" placeholder="buyer@company.com" value="{{ existing_quote.customer_email|default:'' }}" />
+        </div>
+        <div class="field">
+          <label for="valid_until">Valid Until</label>
+          <input id="valid_until" type="date" value="{{ default_valid }}" />
+        </div>
+        <div class="field">
+          <label for="status">Quote Status</label>
+          <select id="status">
+            <option value="draft" {% if cur_status == 'draft' %}selected{% endif %}>Draft</option>
+            <option value="sent" {% if cur_status == 'sent' %}selected{% endif %}>Sent to Customer</option>
+            <option value="approved" {% if cur_status == 'approved' %}selected{% endif %}>Approved</option>
+            <option value="rejected" {% if cur_status == 'rejected' %}selected{% endif %}>Rejected</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label for="customer_address">Delivery / Billing Address</label>
+          <input id="customer_address" type="text" placeholder="Street, City, Postal Code" value="{{ existing_quote.customer_address|default:'' }}" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="discount_percent">Extra Quote Discount (%)</label>
+        <input id="discount_percent" type="number" min="0" max="100" step="0.1" value="{{ existing_quote.discount_percent|default:0 }}" />
+      </div>
+
+      <div class="field">
+        <label for="notes">Terms / Installation Notes</label>
+        <textarea id="notes" rows="2" placeholder="Warranty, installation schedule, payment terms...">{% if existing_quote %}{{ existing_quote.notes }}{% else %}1-year standard hardware warranty. Delivery & installation within 3 business days.{% endif %}</textarea>
+      </div>
+
+      <div class="totals-box">
+        <div class="total-row">
+          <span>Subtotal</span>
+          <strong id="sum-subtotal">{{ currency }}0.00</strong>
+        </div>
+        <div class="total-row" style="color:var(--text-muted);">
+          <span>Extra Discount (<span id="sum-disc-pct">0</span>%)</span>
+          <span id="sum-discount">-{{ currency }}0.00</span>
+        </div>
+        <div class="total-row grand">
+          <span>Grand Total</span>
+          <span id="sum-grand">{{ currency }}0.00</span>
+        </div>
+      </div>
+
+      <button type="submit" id="save-btn" class="btn btn-primary" style="width:100%;padding:11px;">
+        {% if existing_quote %}Update &amp; View Quote{% else %}Save &amp; View Quote{% endif %}
+      </button>
+    </form>
+  </div>
+</div>
+
+<script>
+  const CATALOG = {{ catalog_json|safe }};
+  const IS_ADMIN = {{ is_admin_json|safe }};
+  const EXISTING_QUOTE_ID = {{ existing_quote_id_json|safe }};
+  const INITIAL_ITEMS = {{ existing_items_json|safe }};
+  const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+  let activeCategoryId = CATALOG.defaultCategoryId;
+  const quoteLines = INITIAL_ITEMS.map((it) => {
+    const prod = CATALOG.products.find((p) => p.id === it.product_id);
+    const maxDisc = prod ? Number(prod.discount_percent || 0) : Number(it.discount_percent || 0);
+    return {
+      product_id: it.product_id,
+      category_name: it.category_name,
+      product_name: it.product_name,
+      material: it.material,
+      unit: it.unit,
+      unit_price: Number(it.unit_price),
+      discount_percent: Number(it.discount_percent || 0),
+      max_discount: maxDisc,
+      quantity: Number(it.quantity) || 1
+    };
+  });
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function money(val) {
+    return CATALOG.currencySymbol + Number(val || 0).toFixed(2);
+  }
+
+  function renderCategories() {
+    const tabsEl = document.getElementById('category-tabs');
+    const descEl = document.getElementById('category-desc');
+    tabsEl.innerHTML = '';
+
+    CATALOG.categories.forEach((cat) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cat-tab' + (cat.id === activeCategoryId ? ' active' : '');
+      const defaultBadge = cat.id === CATALOG.defaultCategoryId ? '<span class="default-dot">Default</span>' : '';
+      btn.innerHTML = `${esc(cat.name)} ${defaultBadge}`;
+      btn.onclick = () => {
+        activeCategoryId = cat.id;
+        renderCategories();
+        renderProducts();
+      };
+      tabsEl.appendChild(btn);
+    });
+
+    const currentCat = CATALOG.categories.find((c) => c.id === activeCategoryId);
+    descEl.textContent = currentCat && currentCat.description ? currentCat.description : '';
+  }
+
+  function renderProducts() {
+    const grid = document.getElementById('product-grid');
+    const items = CATALOG.products.filter((p) => p.category_id === activeCategoryId);
+    if (items.length === 0) {
+      grid.innerHTML = '<div style="color:var(--text-subtle);padding:12px;">No active items in this category.</div>';
+      return;
+    }
+
+    grid.innerHTML = items.map((p) => {
+      const discBadge = Number(p.discount_percent) > 0
+        ? `<span class="badge badge-approved" style="margin-left:6px;">${Number(p.discount_percent)}% Disc</span>`
+        : '';
+      return `
+      <div class="product-card">
+        <div>
+          <div class="product-name">${esc(p.name)}${discBadge}</div>
+          <div class="product-material"><strong>Material:</strong> ${esc(p.material)}</div>
+        </div>
+        <div class="product-footer">
+          <div>
+            <span class="product-price">${money(p.price)}</span>
+            <span style="font-size:11.5px;color:var(--text-subtle);">/ ${esc(p.unit)}</span>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" onclick="addProduct(${p.id})">+ Add</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  window.addProduct = function(productId) {
+    const prod = CATALOG.products.find((p) => p.id === productId);
+    if (!prod) return;
+
+    const existing = quoteLines.find((l) => l.product_id === productId);
+    if (existing) {
+      existing.quantity += 1;
+    } else {
+      const ruleDisc = Number(prod.discount_percent || 0);
+      quoteLines.push({
+        product_id: prod.id,
+        category_name: prod.category_name,
+        product_name: prod.name,
+        material: prod.material,
+        unit: prod.unit,
+        unit_price: Number(prod.price),
+        discount_percent: ruleDisc,
+        max_discount: ruleDisc,
+        quantity: 1
+      });
+    }
+    renderLines();
+  };
+
+  window.updateQty = function(idx, val) {
+    const qty = Math.max(1, parseInt(val || '1', 10));
+    quoteLines[idx].quantity = qty;
+    renderLines();
+  };
+
+  window.updateUnitPrice = function(idx, val) {
+    const p = Math.max(0, parseFloat(val || '0'));
+    quoteLines[idx].unit_price = p;
+    renderLines();
+  };
+
+  window.updateLineDiscount = function(idx, val) {
+    const raw = Math.max(0, parseFloat(val || '0'));
+    const maxAllowed = IS_ADMIN ? 100 : quoteLines[idx].max_discount;
+    quoteLines[idx].discount_percent = Math.min(maxAllowed, raw);
+    renderLines();
+  };
+
+  window.removeLine = function(idx) {
+    quoteLines.splice(idx, 1);
+    renderLines();
+  };
+
+  function lineNetTotal(line) {
+    const gross = line.unit_price * line.quantity;
+    const disc = gross * ((line.discount_percent || 0) / 100);
+    return Math.max(0, gross - disc);
+  }
+
+  function renderLines() {
+    const tbody = document.getElementById('quote-items-body');
+    const badge = document.getElementById('item-count-badge');
+    badge.textContent = `${quoteLines.length} ${quoteLines.length === 1 ? 'item' : 'items'}`;
+
+    if (quoteLines.length === 0) {
+      tbody.innerHTML = `
+        <tr id="empty-items-row">
+          <td colspan="6" style="text-align:center;color:var(--text-subtle);padding:24px;">
+            Click <strong>+ Add</strong> on any Camera, Desktop, or Printer item above.
+          </td>
+        </tr>`;
+      recalculateTotals();
+      return;
+    }
+
+    tbody.innerHTML = quoteLines.map((line, idx) => {
+      const lineTotal = lineNetTotal(line);
+      const priceInput = IS_ADMIN
+        ? `<input type="number" min="0" step="0.01" value="${line.unit_price.toFixed(2)}" onchange="updateUnitPrice(${idx}, this.value)" />`
+        : `<input type="text" readonly value="${money(line.unit_price)}" title="Updated by Admin" />`;
+      const maxDisc = IS_ADMIN ? 100 : line.max_discount;
+      const discInput = (IS_ADMIN || line.max_discount > 0)
+        ? `<input type="number" min="0" max="${maxDisc}" step="0.1" value="${Number(line.discount_percent || 0).toFixed(1)}" title="Max allowed: ${maxDisc}%" onchange="updateLineDiscount(${idx}, this.value)" />`
+        : `<input type="text" readonly value="0%" title="Set Discount Rule in Admin Catalog" />`;
+      return `
+        <tr>
+          <td>
+            <div style="font-weight:700;">${esc(line.product_name)} <span class="badge badge-muted">${esc(line.category_name)}</span></div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Material: ${esc(line.material)}</div>
+          </td>
+          <td>${priceInput}</td>
+          <td>${discInput}</td>
+          <td><input type="number" min="1" step="1" value="${line.quantity}" onchange="updateQty(${idx}, this.value)" /></td>
+          <td class="num"><strong>${money(lineTotal)}</strong></td>
+          <td class="num"><button type="button" class="btn btn-sm btn-ghost" style="color:var(--danger);" onclick="removeLine(${idx})">✕</button></td>
+        </tr>`;
+    }).join('');
+
+    recalculateTotals();
+  }
+
+  function recalculateTotals() {
+    const subtotal = quoteLines.reduce((acc, l) => acc + lineNetTotal(l), 0);
+    const discPct = Math.max(0, Math.min(100, parseFloat(document.getElementById('discount_percent').value || '0')));
+    const discAmt = subtotal * (discPct / 100);
+    const grand = Math.max(0, subtotal - discAmt);
+
+    document.getElementById('sum-subtotal').textContent = money(subtotal);
+    document.getElementById('sum-disc-pct').textContent = discPct.toFixed(1).replace(/\.0$/, '');
+    document.getElementById('sum-discount').textContent = '-' + money(discAmt);
+    document.getElementById('sum-grand').textContent = money(grand);
+  }
+
+  document.getElementById('discount_percent').addEventListener('input', recalculateTotals);
+
+  document.getElementById('quote-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('builder-error');
+    errEl.style.display = 'none';
+
+    const customerName = document.getElementById('customer_name').value.trim();
+    if (!customerName) {
+      errEl.textContent = 'Customer name is required.';
+      errEl.style.display = 'block';
+      return;
+    }
+    if (quoteLines.length === 0) {
+      errEl.textContent = 'Please add at least one product to the quotation.';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    const saveBtn = document.getElementById('save-btn');
+    saveBtn.disabled = true;
+
+    const payload = {
+      customer_name: customerName,
+      customer_company: document.getElementById('customer_company').value,
+      customer_phone: document.getElementById('customer_phone').value.trim(),
+      customer_email: document.getElementById('customer_email').value,
+      customer_address: document.getElementById('customer_address').value,
+      discount_percent: document.getElementById('discount_percent').value,
+      valid_until: document.getElementById('valid_until').value,
+      status: document.getElementById('status').value,
+      notes: document.getElementById('notes').value,
+      items: quoteLines.map((l) => ({
+        product_id: l.product_id,
+        quantity: l.quantity,
+        unit_price: l.unit_price,
+        discount_percent: l.discount_percent
+      }))
+    };
+
+    const endpoint = EXISTING_QUOTE_ID ? `/api/quotes/${EXISTING_QUOTE_ID}` : '/api/quotes';
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': CSRF_TOKEN
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.error || 'Could not save quotation.';
+        errEl.style.display = 'block';
+        saveBtn.disabled = false;
+        return;
+      }
+      window.location.href = data.redirectUrl;
+    } catch (err) {
+      errEl.textContent = 'Network error while saving quotation.';
+      errEl.style.display = 'block';
+      saveBtn.disabled = false;
+    }
+  });
+
+  renderCategories();
+  renderProducts();
+  renderLines();
+</script>
+{% endblock %}

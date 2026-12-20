@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Catalog, Materials &amp; Prices — Admin{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Admin: Catalog, Materials, Prices &amp; Default Category</h1>
+    <p class="page-subtitle">Set the default selected category and update equipment materials, prices, and discount rules.</p>
+  </div>
+</div>
+
+<div class="split-grid">
+  <!-- Categories & Default Selection -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Categories &amp; Default Selection</h2>
+    </div>
+    <p style="font-size:12.5px;color:var(--text-muted);margin-top:0;">
+      The <strong>Default</strong> category is automatically selected when staff open <em>+ New Quote</em>.
+    </p>
+
+    <div class="table-wrap" style="margin-bottom:14px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Items</th>
+            <th class="num">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cat in categories %}
+          <tr>
+            <td>
+              <strong>{{ cat.name }}</strong>
+              {% if cat.id == default_category_id %}
+                <span class="badge badge-primary">Default</span>
+              {% endif %}
+              {% if not cat.is_active %}
+                <span class="badge badge-rejected">Disabled</span>
+              {% endif %}
+              {% if cat.description %}
+                <div style="font-size:12px;color:var(--text-subtle);">{{ cat.description }}</div>
+              {% endif %}
+            </td>
+            <td>{{ cat.product_count }}</td>
+            <td class="num" style="white-space:nowrap;">
+              {% if cat.id != default_category_id %}
+              <form method="post" action="{% url 'admin_category_set_default' cat.id %}" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-primary">Set Default</button>
+              </form>
+              {% endif %}
+              <form method="post" action="{% url 'admin_category_toggle' cat.id %}" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-secondary">{% if cat.is_active %}Disable{% else %}Enable{% endif %}</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <form method="post" action="{% url 'admin_category_add' %}" class="form-grid" style="padding-top:12px;border-top:1px solid var(--border);">
+      {% csrf_token %}
+      <div class="field">
+        <label for="cat_name">New Category Name</label>
+        <input id="cat_name" name="name" type="text" required placeholder="e.g. Networking" />
+      </div>
+      <div class="field">
+        <label for="cat_desc">Description</label>
+        <input id="cat_desc" name="description" type="text" placeholder="Short category notes" />
+      </div>
+      <div class="field full" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" name="make_default" value="1" style="width:auto;" />
+          Set as default selected category
+        </label>
+        <button type="submit" class="btn btn-sm btn-primary">+ Add Category</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Add New Product -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">+ Add Product (Material, Price &amp; Discount)</h2>
+    </div>
+    <form method="post" action="{% url 'admin_product_add' %}" class="form-grid">
+      {% csrf_token %}
+      <div class="field">
+        <label for="prod_cat">Category *</label>
+        <select id="prod_cat" name="category_id" required>
+          {% for cat in categories %}
+            <option value="{{ cat.id }}" {% if cat.id == default_category_id %}selected{% endif %}>{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="prod_name">Item Name *</label>
+        <input id="prod_name" name="name" type="text" required placeholder="e.g. 4K PTZ Camera" />
+      </div>
+      <div class="field">
+        <label for="prod_price">Price ({{ currency }}) *</label>
+        <input id="prod_price" name="price" type="number" step="0.01" min="0" required placeholder="0.00" />
+      </div>
+      <div class="field">
+        <label for="prod_discount">Discount Rule (%)</label>
+        <input id="prod_discount" name="discount_percent" type="number" step="0.1" min="0" max="100" value="0" placeholder="0" />
+      </div>
+      <div class="field">
+        <label for="prod_unit">Unit</label>
+        <input id="prod_unit" name="unit" type="text" value="pcs" placeholder="pcs / unit / set" />
+      </div>
+      <div class="field full">
+        <label for="prod_material">Material &amp; Specification *</label>
+        <input id="prod_material" name="material" type="text" required placeholder="e.g. Die-Cast Aluminum Body, 4mm Lens, PoE+" />
+      </div>
+      <div class="field full">
+        <button type="submit" class="btn btn-primary" style="width:100%;">+ Add Product to Catalog</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Existing Products Editor -->
+<div class="card" style="margin-top:18px;">
+  <div class="card-header">
+    <h2 class="card-title">Update Equipment Prices, Materials &amp; Discount Rules</h2>
+    <span class="badge badge-muted">{{ products|length }} items</span>
+  </div>
+
+  <div class="table-wrap">
+    <table class="table-compact">
+      <thead>
+        <tr>
+          <th style="width:120px;">Category</th>
+          <th style="width:190px;">Item Name</th>
+          <th style="min-width:240px;">Material / Specification</th>
+          <th style="width:72px;">Unit</th>
+          <th style="width:105px;">Price ({{ currency }})</th>
+          <th style="width:78px;">Disc (%)</th>
+          <th style="width:86px;">Status</th>
+          <th class="num" style="width:130px;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in products %}
+        <tr>
+          <td>
+            <form id="prod-form-{{ p.id }}" method="post" action="{% url 'admin_product_update' p.id %}">
+              {% csrf_token %}
+            </form>
+            <select name="category_id" form="prod-form-{{ p.id }}">
+              {% for cat in categories %}
+                <option value="{{ cat.id }}" {% if cat.id == p.category_id %}selected{% endif %}>{{ cat.name }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td><input type="text" name="name" form="prod-form-{{ p.id }}" value="{{ p.name }}" required /></td>
+          <td><input type="text" name="material" form="prod-form-{{ p.id }}" value="{{ p.material }}" required /></td>
+          <td><input type="text" name="unit" form="prod-form-{{ p.id }}" value="{{ p.unit }}" required /></td>
+          <td><input type="number" step="0.01" min="0" name="price" form="prod-form-{{ p.id }}" value="{{ p.price|floatformat:2 }}" required /></td>
+          <td><input type="number" step="0.1" min="0" max="100" name="discount_percent" form="prod-form-{{ p.id }}" value="{{ p.discount_percent|floatformat:1 }}" /></td>
+          <td>
+            <select name="is_active" form="prod-form-{{ p.id }}">
+              <option value="1" {% if p.is_active %}selected{% endif %}>Active</option>
+              <option value="0" {% if not p.is_active %}selected{% endif %}>Hidden</option>
+            </select>
+          </td>
+          <td class="num" style="white-space:nowrap;">
+            <button type="submit" form="prod-form-{{ p.id }}" class="btn btn-sm btn-primary">Save</button>
+            <form method="post" action="{% url 'admin_product_delete' p.id %}" style="display:inline;" onsubmit="return confirm('Delete {{ p.name }} from catalog?');">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-ghost" style="color:var(--danger);">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
